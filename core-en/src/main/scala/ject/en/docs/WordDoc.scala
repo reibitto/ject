@@ -7,20 +7,26 @@ import org.apache.lucene.analysis.Analyzer
 import org.apache.lucene.document.{Document, DoubleDocValuesField, Field, StoredField, StringField, TextField}
 import zio.*
 
+/** @param formOf
+  *   Headwords this entry is a variant, misspelling or inflection of (e.g.
+  *   "recieve" -> "receive", "ran" -> "run"), so a reader can show the main
+  *   entry alongside it.
+  * @param priority
+  *   Scales this entry's search score, so that entries from several
+  *   dictionaries can share one index and still be ranked against each other.
+  *   Set per source dictionary by the importer, not per entry.
+  */
 final case class WordDoc(
     id: String,
     term: String,
     alternateForms: Seq[String],
+    formOf: Seq[String],
     pronunciations: Seq[String],
     definitions: Seq[String],
     examples: Seq[String],
     synonyms: Seq[String],
     partsOfSpeech: Seq[String],
     tags: Seq[String],
-    /** Scales this entry's search score, so that entries from several
-      * dictionaries can share one index and still be ranked against each other.
-      * Set per source dictionary by the importer, not per entry.
-      */
     priority: Double
 ) {
 
@@ -43,6 +49,7 @@ object WordDoc {
         id = document.get(WordField.Id.entryName),
         term = document.get(WordField.Term.entryName),
         alternateForms = document.getValues(WordField.AlternateForm.entryName).toIndexedSeq,
+        formOf = document.getValues(WordField.FormOf.entryName).toIndexedSeq,
         pronunciations = document.getValues(WordField.Pronunciation.entryName).toIndexedSeq,
         definitions = document.getValues(WordField.Definition.entryName).toIndexedSeq,
         examples = document.getValues(WordField.Example.entryName).toIndexedSeq,
@@ -67,6 +74,10 @@ object WordDoc {
       a.alternateForms.foreach { value =>
         doc.add(new TextField(WordField.AlternateForm.entryName, value, Field.Store.YES))
         doc.add(new TextField(WordField.TermAnalyzed.entryName, value, Field.Store.NO))
+      }
+
+      a.formOf.foreach { value =>
+        doc.add(new TextField(WordField.FormOf.entryName, value, Field.Store.YES))
       }
 
       a.synonyms.foreach { value =>

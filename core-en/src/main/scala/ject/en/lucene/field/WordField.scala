@@ -22,6 +22,11 @@ object WordField extends Enum[WordField] {
   /** Inflected and variant spellings, e.g. "aardwolves", "calibre". */
   case object AlternateForm extends WordField(EnglishAnalyzers.keywordLowercase)
 
+  /** Headwords this entry is a variant, misspelling or inflection of. See
+    * [[ject.en.docs.WordDoc.formOf]].
+    */
+  case object FormOf extends WordField(EnglishAnalyzers.keywordLowercase)
+
   /** Other members of the same sense group, so a search for "automobile" can
     * surface "car".
     */

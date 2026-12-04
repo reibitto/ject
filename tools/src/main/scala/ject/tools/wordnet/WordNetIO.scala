@@ -215,6 +215,7 @@ object WordNetIO {
                   id = entryId,
                   term = term,
                   alternateForms = forms.distinct.toIndexedSeq,
+                  formOf = Seq.empty,
                   pronunciations = pronunciations.distinct.toIndexedSeq,
                   definitions = synsets.flatMap(_.definitions).distinct.toIndexedSeq,
                   examples = synsets.flatMap(_.examples).distinct.toIndexedSeq,

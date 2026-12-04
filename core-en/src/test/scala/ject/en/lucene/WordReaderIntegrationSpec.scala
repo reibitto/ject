@@ -18,6 +18,7 @@ object WordReaderIntegrationSpec extends ZIOSpecDefault {
       id = "oewn-aardwolf-n",
       term = "aardwolf",
       alternateForms = Seq("aardwolves"),
+      formOf = Seq.empty,
       pronunciations = Seq("ˈɑːdˌwʊlf"),
       definitions = Seq("striped hyena of southeast Africa that feeds chiefly on insects"),
       examples = Seq.empty,
@@ -30,6 +31,7 @@ object WordReaderIntegrationSpec extends ZIOSpecDefault {
       id = "oewn-car-n",
       term = "car",
       alternateForms = Seq("cars"),
+      formOf = Seq.empty,
       pronunciations = Seq("kɑɹ"),
       definitions = Seq("a motor vehicle with four wheels; usually propelled by an internal combustion engine"),
       examples = Seq("he needs a car to get to work"),
@@ -42,6 +44,7 @@ object WordReaderIntegrationSpec extends ZIOSpecDefault {
       id = "oewn-run-v",
       term = "run",
       alternateForms = Seq("ran", "running"),
+      formOf = Seq.empty,
       pronunciations = Seq("ɹʌn"),
       definitions = Seq("move fast by using one's feet, with one foot off the ground at any given time"),
       examples = Seq("Don't run--you'll be out of breath"),
@@ -55,6 +58,7 @@ object WordReaderIntegrationSpec extends ZIOSpecDefault {
       id = "oewn-a_cappella-r",
       term = "a cappella",
       alternateForms = Seq("a capella"),
+      formOf = Seq.empty,
       pronunciations = Seq.empty,
       definitions = Seq("without musical accompaniment"),
       examples = Seq("they performed a cappella"),
@@ -69,12 +73,27 @@ object WordReaderIntegrationSpec extends ZIOSpecDefault {
       id = "kaikki/1",
       term = "aardwolf",
       alternateForms = Seq("aardwolves"),
+      formOf = Seq.empty,
       pronunciations = Seq("ˈɑːdˌwʊlf"),
       definitions = Seq("A nocturnal insectivorous mammal, Proteles cristatus, of southern Africa."),
       examples = Seq.empty,
       synonyms = Seq.empty,
       partsOfSpeech = Seq("noun"),
       tags = Seq.empty,
+      priority = 0.8
+    ),
+    // A Wiktionary misspelling entry, which points at the headword it misspells.
+    WordDoc(
+      id = "kaikki/2",
+      term = "recieve",
+      alternateForms = Seq.empty,
+      formOf = Seq("receive"),
+      pronunciations = Seq.empty,
+      definitions = Seq("Misspelling of receive."),
+      examples = Seq.empty,
+      synonyms = Seq.empty,
+      partsOfSpeech = Seq("verb"),
+      tags = Seq("alt-of", "misspelling"),
       priority = 0.8
     )
   )
@@ -139,6 +158,13 @@ object WordReaderIntegrationSpec extends ZIOSpecDefault {
           reader.search(SearchPattern("aardwolf")).runHead.map(_.map(_.doc))
         }.map { doc =>
           assertTrue(doc.contains(sampleEntries.head))
+        }
+      },
+      test("round-trips the headwords an entry is a form of") {
+        withSampleIndex { reader =>
+          reader.search(SearchPattern("recieve")).runHead.map(_.map(_.doc))
+        }.map { doc =>
+          assertTrue(doc.exists(_.formOf == Seq("receive")))
         }
       }
     )

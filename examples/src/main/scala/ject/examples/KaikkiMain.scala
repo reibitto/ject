@@ -12,11 +12,11 @@ import java.nio.file.Paths
 
 /** Adds kaikki.org's Wiktionary extraction to the English index.
   *
-  * This is opt-in rather than part of `ImportAllMain`: the download is ~510MB
-  * against WordNet's 11MB, and the data is CC BY-SA rather than CC BY. It
-  * writes to the same `data/lucene/word-en` as [[WordNetMain]], so running both
-  * gives you one index covering Wiktionary's much larger vocabulary while still
-  * preferring WordNet's glosses for the words both define.
+  * The download is ~510MB against WordNet's 11MB, and the data is CC BY-SA
+  * rather than CC BY. It writes to the same `data/lucene/word-en` as
+  * [[WordNetMain]] (and runs after it in `ImportAllMain`), so the index covers
+  * Wiktionary's much larger vocabulary while still preferring WordNet's glosses
+  * for the words both define.
   */
 object KaikkiMain extends ZIOAppDefault {
 

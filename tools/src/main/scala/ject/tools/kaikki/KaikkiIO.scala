@@ -20,8 +20,8 @@ import java.util.zip.GZIPInputStream
   * [[ject.tools.wordnet.WordNetIO Open English WordNet]] (~1.4M headwords
   * against ~136k, with etymologies, IPA for many more entries, and inflected
   * forms), but the download is ~510MB compressed and the data is CC BY-SA
-  * rather than CC BY, so it's offered as an opt-in alternative rather than run
-  * by `ImportAllMain`.
+  * rather than CC BY. It's added to the same index as WordNet, at a lower
+  * priority.
   *
   * The file is one JSON object per line, each covering a single (word, part of
   * speech, etymology) triple, so it's streamed a line at a time and never held
@@ -125,6 +125,7 @@ object KaikkiIO {
       id = s"kaikki/${index + 1}",
       term = word,
       alternateForms = alternateForms(cursor, word),
+      formOf = formOf(senses, word),
       pronunciations = objectStrings(cursor.downField("sounds"), "ipa").distinct,
       definitions = definitions,
       examples = senses.flatMap(sense => objectStrings(sense.hcursor.downField("examples"), "text")).distinct,
@@ -136,6 +137,22 @@ object KaikkiIO {
       tags = senses.flatMap(sense => strings(sense.hcursor, "tags") ++ strings(sense.hcursor, "topics")).distinct,
       priority = priority
     )
+  }
+
+  /** Only for entries where every defined sense points elsewhere ("ran",
+    * "recieve"). A full entry like "run" with one "obsolete form of rin" sense
+    * would otherwise send readers to the wrong word.
+    */
+  private def formOf(senses: Seq[Json], word: String): Seq[String] = {
+    val targets = senses
+      .filter(sense => strings(sense.hcursor, "glosses").nonEmpty)
+      .map { sense =>
+        objectStrings(sense.hcursor.downField("alt_of"), "word") ++
+          objectStrings(sense.hcursor.downField("form_of"), "word")
+      }
+
+    if (targets.nonEmpty && targets.forall(_.nonEmpty)) targets.flatten.filterNot(_ == word).distinct
+    else Seq.empty
   }
 
   private def alternateForms(cursor: ACursor, word: String): Seq[String] =

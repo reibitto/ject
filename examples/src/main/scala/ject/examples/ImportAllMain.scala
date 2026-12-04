@@ -5,11 +5,10 @@ import zio.*
 object ImportAllMain extends ZIOAppDefault {
 
   def run: Task[Unit] =
-    // Kanjidic and WordNet each write to their own index directory, independent of the JMDict/Yomichan
-    // chain (which both write to data/lucene/word-ja and must run in order), so they're safe to run in
-    // parallel.
+    // Each chain writes to its own index directory, so the chains run in parallel. Within a chain the
+    // importers share one directory (data/lucene/word-en or word-ja) and must run in order.
     KanjidicMain.run
-      .zipPar(WordNetMain.run)
+      .zipPar(WordNetMain.run *> KaikkiMain.run)
       .zipPar(JMDictMain.run *> YomichanMain.run *> KrDictMain.run)
       .unit
 
