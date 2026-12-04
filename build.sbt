@@ -13,7 +13,7 @@ inThisBuild(
 
 lazy val root = project
   .in(file("."))
-  .aggregate(core, coreJapanese, coreKorean, tools, examples)
+  .aggregate(core, coreEnglish, coreJapanese, coreKorean, tools, examples)
   .settings(
     name := "ject-root",
     publish / skip := true,
@@ -52,6 +52,14 @@ lazy val root = project
         "Import kr-dict Korean -> English/Japanese dictionary"
       ),
       UsefulTask(
+        "examples/runMain ject.examples.WordNetMain",
+        "Download Open English WordNet and create Lucene index"
+      ),
+      UsefulTask(
+        "examples/runMain ject.examples.KaikkiMain",
+        "Download kaikki.org English Wiktionary and create Lucene index"
+      ),
+      UsefulTask(
         "examples/runMain ject.examples.ImportAllMain",
         "Import all dictionaries in sequence"
       ),
@@ -73,6 +81,14 @@ lazy val core = module("ject", Some("core"))
       "org.apache.lucene" % "lucene-facet" % V.lucene,
       "org.apache.lucene" % "lucene-highlighter" % V.lucene
     )
+  )
+
+lazy val coreEnglish = module("ject-en", Some("core-en"))
+  .dependsOn(core)
+  .settings(
+    fork := true,
+    run / baseDirectory := file("."),
+    Test / baseDirectory := file(".")
   )
 
 lazy val coreJapanese = module("ject-ja", Some("core-ja"))
@@ -97,7 +113,7 @@ lazy val coreKorean = module("ject-ko", Some("core-ko"))
   )
 
 lazy val tools = module("ject-tools", Some("tools"))
-  .dependsOn(coreJapanese, coreKorean)
+  .dependsOn(coreEnglish, coreJapanese, coreKorean)
   .settings(
     fork := true,
     run / baseDirectory := file("."),
@@ -134,6 +150,8 @@ def module(projectId: String, moduleFile: Option[String] = None): Project =
 // lintUnused check can't detect task-only usages, so it always flags them as unused.
 Global / excludeLintKeys ++= Set(
   core / run / baseDirectory,
+  coreEnglish / run / baseDirectory,
+  coreEnglish / Test / baseDirectory,
   coreJapanese / run / baseDirectory,
   coreJapanese / Test / baseDirectory,
   coreKorean / run / baseDirectory,
