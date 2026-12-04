@@ -18,6 +18,12 @@ import java.nio.file.Paths
 object JMDictMain extends ZIOAppDefault {
 
   val dryRun: Boolean = false
+
+  /** How long the downloaded file is reused before it's fetched again. JMDict
+    * is rebuilt daily, so this trades freshness against re-downloading on every
+    * import.
+    */
+  val maxAge: Duration = 180.days
   val wordSearchStrategy: WordSearchStrategy = WordSearchStrategy.IndexInflections
 
   def run: Task[Unit] =
@@ -28,12 +34,11 @@ object JMDictMain extends ZIOAppDefault {
                     })
       _ <- printLine(s"Starting to index dictionary: JMDict")
       targetPath = Paths.get("data/dictionary/JMDict_e.xml")
-      _ <- targetPath.ensureDirectoryExists()
-      _ <- ZIO.unless(targetPath.toFile.exists()) {
+      _ <- targetPath.downloadIfStale(maxAge) { destination =>
              ZIO.acquireReleaseWith(ZIO.attempt(File.createTempFile("JMDict", "")))(tempFile =>
                ZIO.attempt(tempFile.delete()).ignore
              ) { tempFile =>
-               JMDictIO.download(tempFile.toPath) *> JMDictIO.normalize(tempFile.toPath, targetPath)
+               JMDictIO.download(tempFile.toPath) *> JMDictIO.normalize(tempFile.toPath, destination)
              }
            }
       fileTime <- ZIO.attempt(Files.getLastModifiedTime(targetPath))

@@ -52,12 +52,12 @@ object WordNetIO {
       } yield length
     }
 
-  def load(file: Path): ZStream[Any, Throwable, WordDoc] =
+  def load(file: Path, priority: Double): ZStream[Any, Throwable, WordDoc] =
     ZStream
       .fromZIO(ZIO.attemptBlocking(readIndex(file)))
       .flatMap { index =>
         ZStream.fromIteratorScoped(
-          withReader(file).map(entryIterator(_, index))
+          withReader(file).map(entryIterator(_, index, priority))
         )
       }
 
@@ -138,7 +138,7 @@ object WordNetIO {
     Index(headwords.toMap, synsets.toMap)
   }
 
-  private def entryIterator(reader: XMLStreamReader, index: Index): Iterator[WordDoc] =
+  private def entryIterator(reader: XMLStreamReader, index: Index, priority: Double): Iterator[WordDoc] =
     new Iterator[WordDoc] {
       private var nextDoc: Option[WordDoc] = None
       private var exhausted = false
@@ -220,7 +220,8 @@ object WordNetIO {
                   examples = synsets.flatMap(_.examples).distinct.toIndexedSeq,
                   synonyms = synonyms.toIndexedSeq,
                   partsOfSpeech = PartOfSpeech.fromCode(partOfSpeech).map(_.entryName).toIndexedSeq,
-                  tags = synsets.map(_.lexfile).filter(_.nonEmpty).distinct.toIndexedSeq
+                  tags = synsets.map(_.lexfile).filter(_.nonEmpty).distinct.toIndexedSeq,
+                  priority = priority
                 )
               )
 

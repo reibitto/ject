@@ -10,22 +10,27 @@ import zio.Console.printLine
 import java.nio.file.Files
 import java.nio.file.Paths
 
-/** Builds the default English index, from Open English WordNet. See
-  * [[KaikkiMain]] for the larger Wiktionary-derived alternative, which writes
-  * to its own index directory.
+/** Builds the English index from Open English WordNet. Shares
+  * `data/lucene/word-en` with [[KaikkiMain]], the same way the Japanese
+  * dictionaries share `data/lucene/word-ja`.
   */
 object WordNetMain extends ZIOAppDefault {
 
   val dryRun: Boolean = false
 
+  /** WordNet's glosses are hand-curated and more concise than Wiktionary's, so
+    * it outranks [[KaikkiMain]] where both define the same word.
+    */
+  val priority: Double = 1.0
+
+  /** How long the downloaded file is reused before it's fetched again. */
+  val maxAge: Duration = 180.days
+
   def run: Task[Unit] =
     for {
       _ <- printLine(s"Starting to index dictionary: Open English WordNet")
       targetPath = Paths.get(s"data/dictionary/english-wordnet-${WordNetIO.Version}.xml")
-      _ <- targetPath.ensureDirectoryExists()
-      _ <- ZIO.unless(targetPath.toFile.exists()) {
-             WordNetIO.download(targetPath)
-           }
+      _        <- targetPath.downloadIfStale(maxAge)(WordNetIO.download)
       fileTime <- ZIO.attempt(Files.getLastModifiedTime(targetPath))
       _        <- printLine(s"Using Open English WordNet file from $fileTime")
       luceneDirectory = Paths.get("data/lucene/word-en")
@@ -33,7 +38,7 @@ object WordNetMain extends ZIOAppDefault {
                                   for {
                                     index <- WordWriter.make(luceneDirectory)
                                     count <- WordNetIO
-                                               .load(targetPath)
+                                               .load(targetPath, priority)
                                                .grouped(100)
                                                .mapZIO { entries =>
                                                  index.addBulk(entries*).unless(dryRun).as(entries)

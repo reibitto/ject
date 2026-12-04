@@ -38,5 +38,10 @@ object WordField extends Enum[WordField] {
 
   case object Tags extends WordField(Analyzers.standard)
 
+  /** How much to favour this entry's source dictionary. See
+    * [[ject.en.docs.WordDoc.priority]].
+    */
+  case object Priority extends WordField(Analyzers.standard)
+
   val values: IndexedSeq[WordField] = findValues
 }

@@ -9,6 +9,7 @@ import ject.lucene.LuceneReader
 import ject.lucene.ScoredDoc
 import ject.SearchPattern
 import org.apache.lucene.index.DirectoryReader
+import org.apache.lucene.queries.function.FunctionScoreQuery
 import org.apache.lucene.queryparser.classic.QueryParser
 import org.apache.lucene.search.*
 import org.apache.lucene.store.Directory
@@ -93,7 +94,16 @@ final case class WordReader(directory: Directory, reader: DirectoryReader, searc
     }
 
     ZStream.unwrap(
-      booleanQueryTask.map(b => search(b.build()))
+      booleanQueryTask.map { b =>
+        // Scales each hit by its source dictionary's priority, so that several dictionaries can share
+        // one index without a lower-priority one outranking the preferred source on equal matches.
+        search(
+          FunctionScoreQuery.boostByValue(
+            b.build(),
+            DoubleValuesSource.fromDoubleField(WordField.Priority.entryName)
+          )
+        )
+      }
     )
   }
 }

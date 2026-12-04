@@ -4,25 +4,45 @@ import ject.ja.docs.WordDoc
 import ject.ja.entity.Frequencies
 import ject.ja.lucene.WordWriter
 import ject.ja.JapaneseText
-import ject.tools.yomichan.{Sanitizer, TermBankIO, TermMetaBankIO}
+import ject.tools.yomichan.{Sanitizer, TermBankIO, TermMetaBankIO, YomichanIO}
+import ject.utils.IOExtensions.*
 import ject.utils.NumericExtensions.LongExtension
 import zio.*
 import zio.Console.printLine
 
+import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.Paths
 
 object YomichanMain extends ZIOAppDefault {
 
   val dryRun: Boolean = false
 
-  final case class DictionaryInfo(name: String, priority: Double, shouldSanitize: Boolean)
+  /** How long a downloaded dictionary is reused before it's fetched again. */
+  val maxAge: Duration = 180.days
+
+  /** `download`, when there is one, fetches the dictionary into the directory
+    * it's given. The commercial dictionaries have none and have to be put in
+    * `data/dictionary` by hand.
+    */
+  final case class DictionaryInfo(
+      name: String,
+      priority: Double,
+      shouldSanitize: Boolean,
+      download: Option[Path => Task[Any]] = None
+  )
 
   def run: Task[Unit] = {
     val dictionaries = Seq(
       DictionaryInfo("sanseido", 0.8, shouldSanitize = true),
       DictionaryInfo("koujien", 0.7, shouldSanitize = true),
       DictionaryInfo("daijisen", 0.6, shouldSanitize = true),
-      DictionaryInfo("pixiv-light", 0.5, shouldSanitize = true)
+      DictionaryInfo(
+        "pixiv-light",
+        0.5,
+        shouldSanitize = true,
+        download = Some(YomichanIO.downloadLatestRelease("MarvNC/pixiv-yomitan", "PixivLight"))
+      )
     )
 
     for {
@@ -33,7 +53,7 @@ object YomichanMain extends ZIOAppDefault {
       _ <- ZIO.foreachDiscard(dictionaries) { dictionary =>
              val targetPath = Paths.get(s"data/dictionary/${dictionary.name}")
 
-             for {
+             val importDictionary = for {
                _ <- printLine(s"Starting to index dictionary: ${dictionary.name}")
                luceneDirectory = Paths.get("data/lucene/word-ja")
                (timeTaken, totalDocs) <-
@@ -107,6 +127,19 @@ object YomichanMain extends ZIOAppDefault {
                    s"Indexed ${totalDocs.groupSeparated} entries (completed in ${timeTaken.render}) (dryRun: ${dryRun})"
                  )
                _ <- printLine(s"Index directory is located at ${luceneDirectory.toFile.getCanonicalPath}")
+             } yield ()
+
+             for {
+               _ <- ZIO.foreachDiscard(dictionary.download) { download =>
+                      targetPath.downloadIfStale(maxAge)(download)
+                    }
+               // The dictionaries with no download are ones you supply yourself, so treat a missing one
+               // as "not installed" rather than failing the import (and, through ImportAllMain, every
+               // other dictionary along with it).
+               _ <- ZIO.ifZIO(ZIO.attemptBlocking(Files.isDirectory(targetPath)))(
+                      onTrue = importDictionary,
+                      onFalse = printLine(s"Skipping dictionary ${dictionary.name}: $targetPath not found")
+                    )
              } yield ()
            }
     } yield ()

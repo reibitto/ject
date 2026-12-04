@@ -15,14 +15,16 @@ object KanjidicMain extends ZIOAppDefault {
 
   val dryRun: Boolean = false
 
+  /** How long the downloaded file is reused before it's fetched again. */
+  val maxAge: Duration = 180.days
+
   def run: Task[Unit] =
     for {
       _              <- printLine(s"Starting to index dictionary: Kanjidic")
       radicals       <- RadicalIO.load(Paths.get("data/radicals.dat"))
       decompositions <- KanjiDecompositionIO.load(Paths.get("data/kanji-decomposition.tsv"))
       targetPath = Paths.get("data/dictionary/kanjidic.xml")
-      _ <- targetPath.ensureDirectoryExists()
-      _ <- KanjidicIO.download(targetPath).unless(targetPath.toFile.exists())
+      _ <- targetPath.downloadIfStale(maxAge)(KanjidicIO.download)
       luceneDirectory = Paths.get("data/lucene/kanji")
       (timeTaken, totalDocs) <- ZIO.scoped {
                                   for {

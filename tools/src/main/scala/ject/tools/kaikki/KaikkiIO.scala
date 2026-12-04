@@ -79,7 +79,7 @@ object KaikkiIO {
       } yield length
     }
 
-  def load(file: Path): ZStream[Any, Throwable, WordDoc] =
+  def load(file: Path, priority: Double): ZStream[Any, Throwable, WordDoc] =
     ZStream.unwrapScoped {
       ZIO
         .fromAutoCloseable(openStream(file))
@@ -89,7 +89,7 @@ object KaikkiIO {
       .via(ZPipeline.splitLines)
       .filter(_.nonEmpty)
       .zipWithIndex
-      .map { case (line, i) => parseLine(line, i) }
+      .map { case (line, i) => parseLine(line, i, priority) }
       .collectSome
 
   private def openStream(file: Path): ZIO[Any, Throwable, InputStream] =
@@ -103,13 +103,13 @@ object KaikkiIO {
     * mixes in redirect stubs (which carry no `pos` or `senses`), and the
     * all-languages dump carries every other language too.
     */
-  private def parseLine(line: String, index: Long): Option[WordDoc] =
+  private def parseLine(line: String, index: Long, priority: Double): Option[WordDoc] =
     for {
       json <- io.circe.parser.parse(line).toOption
-      doc  <- parseEntry(json, index)
+      doc  <- parseEntry(json, index, priority)
     } yield doc
 
-  private def parseEntry(json: Json, index: Long): Option[WordDoc] = {
+  private def parseEntry(json: Json, index: Long, priority: Double): Option[WordDoc] = {
     val cursor = json.hcursor
 
     val isEnglish = cursor.get[String]("lang_code").toOption.forall(_ == "en")
@@ -133,7 +133,8 @@ object KaikkiIO {
         .filterNot(_ == word)
         .distinct,
       partsOfSpeech = Seq(partsOfSpeech.getOrElse(pos, pos)),
-      tags = senses.flatMap(sense => strings(sense.hcursor, "tags") ++ strings(sense.hcursor, "topics")).distinct
+      tags = senses.flatMap(sense => strings(sense.hcursor, "tags") ++ strings(sense.hcursor, "topics")).distinct,
+      priority = priority
     )
   }
 

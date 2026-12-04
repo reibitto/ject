@@ -4,7 +4,7 @@ import ject.en.lucene.field.WordField
 import ject.lucene.{DocDecoder, DocEncoder}
 import ject.lucene.field.LuceneField
 import org.apache.lucene.analysis.Analyzer
-import org.apache.lucene.document.{Document, Field, StringField, TextField}
+import org.apache.lucene.document.{Document, DoubleDocValuesField, Field, StoredField, StringField, TextField}
 import zio.*
 
 final case class WordDoc(
@@ -16,7 +16,12 @@ final case class WordDoc(
     examples: Seq[String],
     synonyms: Seq[String],
     partsOfSpeech: Seq[String],
-    tags: Seq[String]
+    tags: Seq[String],
+    /** Scales this entry's search score, so that entries from several
+      * dictionaries can share one index and still be ranked against each other.
+      * Set per source dictionary by the importer, not per entry.
+      */
+    priority: Double
 ) {
 
   def terms: Seq[String] = term +: alternateForms
@@ -43,7 +48,8 @@ object WordDoc {
         examples = document.getValues(WordField.Example.entryName).toIndexedSeq,
         synonyms = document.getValues(WordField.Synonym.entryName).toIndexedSeq,
         partsOfSpeech = document.getValues(WordField.PartOfSpeech.entryName).toIndexedSeq,
-        tags = document.getValues(WordField.Tags.entryName).toIndexedSeq
+        tags = document.getValues(WordField.Tags.entryName).toIndexedSeq,
+        priority = document.get(WordField.Priority.entryName).toDouble
       )
   }
 
@@ -87,6 +93,10 @@ object WordDoc {
       a.tags.foreach { value =>
         doc.add(new StringField(WordField.Tags.entryName, value, Field.Store.YES))
       }
+
+      // Stored so it survives a decode round trip, and as doc values so the reader can score by it.
+      doc.add(new StoredField(WordField.Priority.entryName, a.priority))
+      doc.add(new DoubleDocValuesField(WordField.Priority.entryName, a.priority))
 
       doc
     }

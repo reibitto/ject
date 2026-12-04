@@ -23,7 +23,8 @@ object WordReaderIntegrationSpec extends ZIOSpecDefault {
       examples = Seq.empty,
       synonyms = Seq("Proteles cristata"),
       partsOfSpeech = Seq("noun"),
-      tags = Seq("noun.animal")
+      tags = Seq("noun.animal"),
+      priority = 1.0
     ),
     WordDoc(
       id = "oewn-car-n",
@@ -34,7 +35,8 @@ object WordReaderIntegrationSpec extends ZIOSpecDefault {
       examples = Seq("he needs a car to get to work"),
       synonyms = Seq("auto", "automobile", "motorcar"),
       partsOfSpeech = Seq("noun"),
-      tags = Seq("noun.artifact")
+      tags = Seq("noun.artifact"),
+      priority = 1.0
     ),
     WordDoc(
       id = "oewn-run-v",
@@ -45,7 +47,8 @@ object WordReaderIntegrationSpec extends ZIOSpecDefault {
       examples = Seq("Don't run--you'll be out of breath"),
       synonyms = Seq.empty,
       partsOfSpeech = Seq("verb"),
-      tags = Seq("verb.motion")
+      tags = Seq("verb.motion"),
+      priority = 1.0
     ),
     // A multi-word headword, to check that it stays a single term rather than being split on the space.
     WordDoc(
@@ -57,7 +60,22 @@ object WordReaderIntegrationSpec extends ZIOSpecDefault {
       examples = Seq("they performed a cappella"),
       synonyms = Seq.empty,
       partsOfSpeech = Seq("adverb"),
-      tags = Seq("adv.all")
+      tags = Seq("adv.all"),
+      priority = 1.0
+    ),
+    // The same headword from a second, lower-priority dictionary sharing this index, as happens when
+    // both WordNetMain and KaikkiMain are run.
+    WordDoc(
+      id = "kaikki/1",
+      term = "aardwolf",
+      alternateForms = Seq("aardwolves"),
+      pronunciations = Seq("ˈɑːdˌwʊlf"),
+      definitions = Seq("A nocturnal insectivorous mammal, Proteles cristatus, of southern Africa."),
+      examples = Seq.empty,
+      synonyms = Seq.empty,
+      partsOfSpeech = Seq("noun"),
+      tags = Seq.empty,
+      priority = 0.8
     )
   )
 
@@ -107,6 +125,14 @@ object WordReaderIntegrationSpec extends ZIOSpecDefault {
       },
       test("ranks the headword match above entries that only mention the word in a definition") {
         withSampleIndex(idsFound(_, "run")).map(ids => assertTrue(ids.headOption.contains("oewn-run-v")))
+      },
+      test("ranks an entry from the higher-priority dictionary above the same headword from a lower one") {
+        withSampleIndex(idsFound(_, "aardwolf")).map { ids =>
+          assertTrue(ids.indexOf("oewn-aardwolf-n") < ids.indexOf("kaikki/1"))
+        }
+      },
+      test("still returns the lower-priority dictionary's entry for the same headword") {
+        withSampleIndex(idsFound(_, "aardwolf")).map(ids => assertTrue(ids.contains("kaikki/1")))
       },
       test("round-trips every indexed field") {
         withSampleIndex { reader =>
