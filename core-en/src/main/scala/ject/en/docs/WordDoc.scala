@@ -1,7 +1,7 @@
 package ject.en.docs
 
 import ject.en.lucene.field.WordField
-import ject.lucene.{DocDecoder, DocEncoder}
+import ject.lucene.{DocDecoder, DocEncoder, DocId}
 import ject.lucene.field.LuceneField
 import org.apache.lucene.analysis.Analyzer
 import org.apache.lucene.document.{Document, DoubleDocValuesField, Field, StoredField, StringField, TextField}
@@ -29,6 +29,9 @@ final case class WordDoc(
     tags: Seq[String],
     priority: Double
 ) {
+
+  /** The dictionary this entry was imported from, carried in its [[DocId]]. */
+  def source: String = DocId.sourceOf(id)
 
   def terms: Seq[String] = term +: alternateForms
 

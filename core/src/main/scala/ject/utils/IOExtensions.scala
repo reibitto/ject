@@ -8,6 +8,8 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.time.Instant
 import java.util.Comparator
+import java.util.UUID
+import scala.util.control.NonFatal
 
 object IOExtensions {
 
@@ -63,25 +65,49 @@ object IOExtensions {
 
   private def downloadAtomically(destination: Path, download: Path => Task[Any]): Task[Unit] =
     ZIO
-      .acquireReleaseWith(
-        ZIO.succeed(destination.resolveSibling(s"${destination.getFileName}.part"))
-      )(deleteRecursively(_).ignore) { partial =>
-        // Clear anything a run that was killed outright left behind, which its release never got to.
-        deleteRecursively(partial) *>
-          download(partial) *>
-          replace(partial, destination)
+      .acquireReleaseWith(stagingPathFor(destination))(deleteRecursively(_).ignore) { staging =>
+        download(staging) *> install(staging, destination)
       }
       .unit
 
-  private def replace(source: Path, destination: Path): Task[Unit] =
+  /** A staging path of its own for each refresh, so that two imports of the
+    * same dictionary can't write over each other's half-finished download, and
+    * so a leftover from a run that was killed outright is never mistaken for
+    * this one's.
+    */
+  private def stagingPathFor(destination: Path): UIO[Path] =
+    ZIO.succeed(destination.resolveSibling(s"${destination.getFileName}.${UUID.randomUUID()}.part"))
+
+  /** Puts `staging` at `destination`, keeping whatever is already there until
+    * the new copy is in place, and putting it back if that fails. The old copy
+    * is only deleted once it has been superseded, so a failure here leaves the
+    * dictionary exactly as it was rather than with nothing at all.
+    */
+  private def install(staging: Path, destination: Path): Task[Unit] =
     ZIO.attemptBlocking {
-      // Files.move won't replace a directory that has anything in it. Clearing the old copy first is
-      // safe here and only here, since the replacement has already downloaded in full.
-      if (Files.isDirectory(destination)) {
-        deleteRecursivelyBlocking(destination)
+      val backup = destination.resolveSibling(s"${destination.getFileName}.${UUID.randomUUID()}.previous")
+      val hasPrevious = Files.exists(destination)
+
+      // Moving the old copy aside rather than deleting it also sidesteps Files.move refusing to
+      // replace a directory that has anything in it, as a Yomichan dictionary does.
+      if (hasPrevious) {
+        Files.move(destination, backup)
       }
 
-      Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING)
+      try {
+        Files.move(staging, destination)
+
+        if (hasPrevious) {
+          deleteRecursivelyBlocking(backup)
+        }
+      } catch {
+        case NonFatal(error) =>
+          if (hasPrevious) {
+            Files.move(backup, destination, StandardCopyOption.REPLACE_EXISTING)
+          }
+
+          throw error
+      }
     }.unit
 
   private def deleteRecursively(path: Path): Task[Unit] =

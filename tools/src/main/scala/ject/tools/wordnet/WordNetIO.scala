@@ -2,6 +2,7 @@ package ject.tools.wordnet
 
 import ject.en.docs.WordDoc
 import ject.en.PartOfSpeech
+import ject.lucene.DocId
 import zio.*
 import zio.stream.{ZSink, ZStream}
 import zio.Console.printLine
@@ -27,6 +28,9 @@ object WordNetIO {
     * only change a new edition needs.
     */
   val Version: String = "2025"
+
+  /** Identifies this dictionary's entries in an index it shares with others. */
+  val Source: String = "oewn"
 
   private val downloadUrl: String = s"https://en-word.net/downloads/english-wordnet-$Version.xml.gz"
 
@@ -212,7 +216,9 @@ object WordNetIO {
 
               result = Some(
                 WordDoc(
-                  id = entryId,
+                  // Entry ids are already prefixed with the lexicon name ("oewn-aardwolf-n"), which
+                  // DocId would otherwise repeat.
+                  id = DocId(Source, entryId.stripPrefix(s"$Source-")),
                   term = term,
                   alternateForms = forms.distinct.toIndexedSeq,
                   formOf = Seq.empty,

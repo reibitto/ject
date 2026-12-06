@@ -2,8 +2,10 @@ package ject.examples
 
 import ject.ja.docs.WordDoc
 import ject.ja.entity.Frequencies
+import ject.ja.lucene.field.WordField
 import ject.ja.lucene.WordWriter
 import ject.ja.JapaneseText
+import ject.lucene.DocId
 import ject.tools.yomichan.{Sanitizer, TermBankIO, TermMetaBankIO, YomichanIO}
 import ject.utils.IOExtensions.*
 import ject.utils.NumericExtensions.LongExtension
@@ -60,6 +62,7 @@ object YomichanMain extends ZIOAppDefault {
                  ZIO.scoped {
                    for {
                      index <- WordWriter.make(luceneDirectory)
+                     _     <- index.deleteSource(WordField.Id, dictionary.name)
                      count <- TermBankIO
                                 .load(targetPath)
                                 .filter(_.term.nonEmpty)
@@ -95,7 +98,7 @@ object YomichanMain extends ZIOAppDefault {
                                   val frequencyEntry = frequencies.find(kanjiTerms, readingTerms)
 
                                   WordDoc(
-                                    id = s"${dictionary.name}/${i + 1}",
+                                    id = DocId(dictionary.name, (i + 1).toString),
                                     kanjiTerms = kanjiTerms,
                                     readingTerms = readingTerms,
                                     definitions = sanitizedDefinitions,

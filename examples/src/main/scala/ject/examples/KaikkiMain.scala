@@ -1,5 +1,6 @@
 package ject.examples
 
+import ject.en.lucene.field.WordField
 import ject.en.lucene.WordWriter
 import ject.tools.kaikki.KaikkiIO
 import ject.utils.IOExtensions.*
@@ -41,6 +42,7 @@ object KaikkiMain extends ZIOAppDefault {
       (timeTaken, totalDocs) <- ZIO.scoped {
                                   for {
                                     index <- WordWriter.make(luceneDirectory)
+                                    _     <- index.deleteSource(WordField.Id, KaikkiIO.Source)
                                     count <- KaikkiIO
                                                .load(targetPath, priority)
                                                .grouped(100)

@@ -29,6 +29,8 @@ object KanjidicMain extends ZIOAppDefault {
       (timeTaken, totalDocs) <- ZIO.scoped {
                                   for {
                                     index <- KanjiWriter.make(luceneDirectory)
+                                    // Kanjidic is the only dictionary writing to this index.
+                                    _     <- index.deleteAll
                                     count <- KanjidicIO
                                                .load(targetPath, radicals, decompositions)
                                                .grouped(100)

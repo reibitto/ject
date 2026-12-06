@@ -1,6 +1,7 @@
 package ject.tools.krdict
 
 import ject.ko.docs.WordDoc
+import ject.lucene.DocId
 import ject.tools.yomichan.TermBankIO
 import ject.DefinitionLanguage
 import zio.stream.ZStream
@@ -17,7 +18,7 @@ object KrDictIO {
       .zipWithIndex
       .map { case (entry, i) =>
         WordDoc(
-          id = s"${dictionaryDirectory.getFileName}/${i + 1}",
+          id = DocId(dictionaryDirectory.getFileName.toString, (i + 1).toString),
           hangulTerms = Seq(entry.term),
           hanjaTerms = Seq.empty,
           pronunciation = entry.reading.toSeq,

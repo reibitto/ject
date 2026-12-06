@@ -3,6 +3,7 @@ package ject.tools.kaikki
 import io.circe.{ACursor, Json}
 import ject.en.docs.WordDoc
 import ject.en.PartOfSpeech
+import ject.lucene.DocId
 import zio.*
 import zio.stream.{ZPipeline, ZSink, ZStream}
 import zio.Console.printLine
@@ -28,6 +29,9 @@ import java.util.zip.GZIPInputStream
   * in memory whole.
   */
 object KaikkiIO {
+
+  /** Identifies this dictionary's entries in an index it shares with others. */
+  val Source: String = "kaikki"
 
   val DownloadUrl: String = "https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz"
 
@@ -122,7 +126,7 @@ object KaikkiIO {
       definitions = senses.flatMap(sense => strings(sense.hcursor, "glosses").lastOption).distinct
       if definitions.nonEmpty
     } yield WordDoc(
-      id = s"kaikki/${index + 1}",
+      id = DocId(Source, (index + 1).toString),
       term = word,
       alternateForms = alternateForms(cursor, word),
       formOf = formOf(senses, word),

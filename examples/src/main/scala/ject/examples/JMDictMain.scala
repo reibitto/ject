@@ -2,6 +2,7 @@ package ject.examples
 
 import ject.ja.docs.WordDoc
 import ject.ja.entity.Frequencies
+import ject.ja.lucene.field.WordField
 import ject.ja.lucene.WordWriter
 import ject.ja.text.WordSearchStrategy
 import ject.tools.jmdict.JMDictIO
@@ -51,6 +52,7 @@ object JMDictMain extends ZIOAppDefault {
                                                  luceneDirectory,
                                                  WordDoc.docEncoder(wordSearchStrategy)
                                                )
+                                    _     <- index.deleteSource(WordField.Id, JMDictIO.Source)
                                     count <- JMDictIO
                                                .load(targetPath, frequencies)
                                                .grouped(100)

@@ -134,6 +134,42 @@ object IOExtensionsSpec extends ZIOSpecDefault {
           } yield assertTrue(contents == cached)
         }
       },
+      test("keeps the cached directory when installing the replacement fails") {
+        withTempDirectory { directory =>
+          val target = directory.resolve("dictionary")
+
+          for {
+            _ <- ZIO.attemptBlocking(Files.createDirectories(target))
+            _ <- write(target.resolve("term_bank_1.json"), cached)
+            _ <- age(target, 200.days)
+            // The download itself succeeds; the swap into place is what fails. Moving the staged copy
+            // out from under it is a portable way to make that step throw. The old copy still has to
+            // survive, since it's the only one left that works.
+            _ <- target.downloadIfStale(180.days) { destination =>
+                   ZIO.attemptBlocking(Files.createDirectories(destination)) *>
+                     write(destination.resolve("term_bank_1.json"), fresh) *>
+                     ZIO.attemptBlocking(Files.move(destination, destination.resolveSibling("moved-away")))
+                 }
+            contents <- read(target.resolve("term_bank_1.json"))
+          } yield assertTrue(contents == cached)
+        }
+      },
+      test("stages each refresh under its own path, so concurrent refreshes don't collide") {
+        withTempDirectory { directory =>
+          val target = directory.resolve("dictionary.xml")
+
+          for {
+            staged <- Ref.make(List.empty[String])
+            run = target.downloadIfStale(Duration.Zero) { destination =>
+                    staged.update(destination.getFileName.toString :: _) *> write(destination, fresh)
+                  }
+            _     <- write(target, cached)
+            _     <- run
+            _     <- run
+            paths <- staged.get
+          } yield assertTrue(paths.size == 2, paths.distinct.size == 2)
+        }
+      },
       test("leaves no partial file behind when the first download fails") {
         withTempDirectory { directory =>
           val target = directory.resolve("dictionary.xml")

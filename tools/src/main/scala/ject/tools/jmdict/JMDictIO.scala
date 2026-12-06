@@ -2,6 +2,7 @@ package ject.tools.jmdict
 
 import ject.ja.docs.WordDoc
 import ject.ja.entity.Frequencies
+import ject.lucene.DocId
 import zio.*
 import zio.stream.{ZPipeline, ZSink, ZStream}
 import zio.Console.printLine
@@ -15,6 +16,9 @@ import scala.xml.{Elem, SAXParser}
 import scala.xml.factory.XMLLoader
 
 object JMDictIO {
+
+  /** Identifies this dictionary's entries in an index it shares with others. */
+  val Source: String = "jmdict"
 
   private lazy val xmlLoader: XMLLoader[Elem] = new XMLLoader[Elem] {
 
@@ -81,7 +85,7 @@ object JMDictIO {
         val entSeq = (n \ "ent_seq").map(_.text).headOption.getOrElse(throw new Exception("Entry has no ent_seq"))
 
         WordDoc(
-          id = s"jmdict/$entSeq",
+          id = DocId(Source, entSeq),
           kanjiTerms = kanjiTerms,
           readingTerms = readingTerms,
           definitions = (n \ "sense").map(s => (s \ "gloss").map(_.text).mkString("; ")),
