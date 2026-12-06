@@ -27,12 +27,12 @@ object WordNetIO {
   /** The latest edition is cut once a year, at year end. Bumping this is the
     * only change a new edition needs.
     */
-  val Version: String = "2025"
+  val version: String = "2025"
 
   /** Identifies this dictionary's entries in an index it shares with others. */
-  val Source: String = "oewn"
+  val source: String = "oewn"
 
-  private val downloadUrl: String = s"https://en-word.net/downloads/english-wordnet-$Version.xml.gz"
+  private val downloadUrl: String = s"https://en-word.net/downloads/english-wordnet-$version.xml.gz"
 
   private lazy val inputFactory: XMLInputFactory = {
     val factory = XMLInputFactory.newInstance()
@@ -50,7 +50,7 @@ object WordNetIO {
     ZIO.scoped {
       for {
         url    <- ZIO.attempt(new URI(downloadUrl).toURL)
-        _      <- printLine(s"Downloading and extracting Open English WordNet $Version to $destination")
+        _      <- printLine(s"Downloading and extracting Open English WordNet $version to $destination")
         stream <- ZIO.fromAutoCloseable(ZIO.attemptBlocking(new GZIPInputStream(url.openStream())))
         length <- ZStream.fromInputStream(stream).run(ZSink.fromPath(destination))
       } yield length
@@ -58,7 +58,7 @@ object WordNetIO {
 
   def load(file: Path, priority: Double): ZStream[Any, Throwable, WordDoc] =
     ZStream
-      .fromZIO(ZIO.attemptBlocking(readIndex(file)))
+      .fromZIO(ZIO.scoped(withReader(file).flatMap(reader => ZIO.attemptBlocking(readIndex(reader)))))
       .flatMap { index =>
         ZStream.fromIteratorScoped(
           withReader(file).map(entryIterator(_, index, priority))
@@ -85,10 +85,7 @@ object WordNetIO {
     */
   final private case class Index(headwords: Map[String, String], synsets: Map[String, Synset])
 
-  private def readIndex(file: Path): Index = {
-    val stream = java.nio.file.Files.newInputStream(file)
-    val reader = inputFactory.createXMLStreamReader(stream)
-
+  private def readIndex(reader: XMLStreamReader): Index = {
     val headwords = mutable.HashMap.empty[String, String]
     val synsets = mutable.HashMap.empty[String, Synset]
 
@@ -99,45 +96,40 @@ object WordNetIO {
     val definitions = mutable.ArrayBuffer.empty[String]
     val examples = mutable.ArrayBuffer.empty[String]
 
-    try
-      while (reader.hasNext)
-        reader.next() match {
-          case XMLStreamConstants.START_ELEMENT =>
-            reader.getLocalName match {
-              case "LexicalEntry" =>
-                entryId = attribute(reader, "id")
+    while (reader.hasNext)
+      reader.next() match {
+        case XMLStreamConstants.START_ELEMENT =>
+          reader.getLocalName match {
+            case "LexicalEntry" =>
+              entryId = attribute(reader, "id")
 
-              case "Lemma" =>
-                headwords.update(entryId, attribute(reader, "writtenForm"))
+            case "Lemma" =>
+              headwords.update(entryId, attribute(reader, "writtenForm"))
 
-              case "Synset" =>
-                synsetId = attribute(reader, "id")
-                members = attribute(reader, "members").split(' ').filter(_.nonEmpty)
-                lexfile = attribute(reader, "lexfile")
-                definitions.clear()
-                examples.clear()
+            case "Synset" =>
+              synsetId = attribute(reader, "id")
+              members = attribute(reader, "members").split(' ').filter(_.nonEmpty)
+              lexfile = attribute(reader, "lexfile")
+              definitions.clear()
+              examples.clear()
 
-              case "Definition" =>
-                definitions += reader.getElementText.trim
+            case "Definition" =>
+              definitions += reader.getElementText.trim
 
-              case "Example" =>
-                examples += reader.getElementText.trim
+            case "Example" =>
+              examples += reader.getElementText.trim
 
-              case _ => ()
-            }
+            case _ => ()
+          }
 
-          case XMLStreamConstants.END_ELEMENT if reader.getLocalName == "Synset" =>
-            synsets.update(
-              synsetId,
-              Synset(definitions.toIndexedSeq, examples.toIndexedSeq, members.toIndexedSeq, lexfile)
-            )
+        case XMLStreamConstants.END_ELEMENT if reader.getLocalName == "Synset" =>
+          synsets.update(
+            synsetId,
+            Synset(definitions.toIndexedSeq, examples.toIndexedSeq, members.toIndexedSeq, lexfile)
+          )
 
-          case _ => ()
-        }
-    finally {
-      reader.close()
-      stream.close()
-    }
+        case _ => ()
+      }
 
     Index(headwords.toMap, synsets.toMap)
   }
@@ -218,7 +210,7 @@ object WordNetIO {
                 WordDoc(
                   // Entry ids are already prefixed with the lexicon name ("oewn-aardwolf-n"), which
                   // DocId would otherwise repeat.
-                  id = DocId(Source, entryId.stripPrefix(s"$Source-")),
+                  id = DocId(source, entryId.stripPrefix(s"$source-")),
                   term = term,
                   alternateForms = forms.distinct.toIndexedSeq,
                   formOf = Seq.empty,

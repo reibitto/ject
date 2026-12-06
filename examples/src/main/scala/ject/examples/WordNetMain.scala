@@ -30,7 +30,7 @@ object WordNetMain extends ZIOAppDefault {
   def run: Task[Unit] =
     for {
       _ <- printLine(s"Starting to index dictionary: Open English WordNet")
-      targetPath = Paths.get(s"data/dictionary/english-wordnet-${WordNetIO.Version}.xml")
+      targetPath = Paths.get(s"data/dictionary/english-wordnet-${WordNetIO.version}.xml")
       _        <- targetPath.downloadIfStale(maxAge)(WordNetIO.download)
       fileTime <- ZIO.attempt(Files.getLastModifiedTime(targetPath))
       _        <- printLine(s"Using Open English WordNet file from $fileTime")
@@ -38,7 +38,7 @@ object WordNetMain extends ZIOAppDefault {
       (timeTaken, totalDocs) <- ZIO.scoped {
                                   for {
                                     index <- WordWriter.make(luceneDirectory)
-                                    _     <- index.deleteSource(WordField.Id, WordNetIO.Source)
+                                    _     <- index.deleteSource(WordField.Id, WordNetIO.source)
                                     count <- WordNetIO
                                                .load(targetPath, priority)
                                                .grouped(100)

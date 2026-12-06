@@ -42,7 +42,7 @@ object KaikkiMain extends ZIOAppDefault {
       (timeTaken, totalDocs) <- ZIO.scoped {
                                   for {
                                     index <- WordWriter.make(luceneDirectory)
-                                    _     <- index.deleteSource(WordField.Id, KaikkiIO.Source)
+                                    _     <- index.deleteSource(WordField.Id, KaikkiIO.source)
                                     count <- KaikkiIO
                                                .load(targetPath, priority)
                                                .grouped(100)

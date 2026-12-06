@@ -31,16 +31,16 @@ import java.util.zip.GZIPInputStream
 object KaikkiIO {
 
   /** Identifies this dictionary's entries in an index it shares with others. */
-  val Source: String = "kaikki"
+  val source: String = "kaikki"
 
-  val DownloadUrl: String = "https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz"
+  val downloadUrl: String = "https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz"
 
   /** kaikki.org has marked the per-language extraction above as deprecated in
     * favour of the all-languages raw dump. If it does disappear, point
-    * `DownloadUrl` here instead and keep the `lang_code` filter in `load`,
+    * `downloadUrl` here instead and keep the `lang_code` filter in `load`,
     * which already discards everything that isn't English.
     */
-  val RawDownloadUrl: String = "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz"
+  val rawDownloadUrl: String = "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz"
 
   /** Wiktionary's part-of-speech codes, mapped to the names
     * [[ject.tools.wordnet.WordNetIO]] produces so the two dictionaries agree
@@ -76,7 +76,7 @@ object KaikkiIO {
   def download(destination: Path): ZIO[Any, Throwable, Long] =
     ZIO.scoped {
       for {
-        url    <- ZIO.attempt(new URI(DownloadUrl).toURL)
+        url    <- ZIO.attempt(new URI(downloadUrl).toURL)
         _      <- printLine(s"Downloading kaikki.org English Wiktionary to $destination (this is a large file)")
         stream <- ZIO.fromAutoCloseable(ZIO.attemptBlocking(url.openStream()))
         length <- ZStream.fromInputStream(stream, chunkSize = 64 * 1024).run(ZSink.fromPath(destination))
@@ -126,7 +126,7 @@ object KaikkiIO {
       definitions = senses.flatMap(sense => strings(sense.hcursor, "glosses").lastOption).distinct
       if definitions.nonEmpty
     } yield WordDoc(
-      id = DocId(Source, (index + 1).toString),
+      id = DocId(source, (index + 1).toString),
       term = word,
       alternateForms = alternateForms(cursor, word),
       formOf = formOf(senses, word),

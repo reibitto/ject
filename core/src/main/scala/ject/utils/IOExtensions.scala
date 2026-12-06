@@ -9,7 +9,6 @@ import java.nio.file.StandardCopyOption
 import java.time.Instant
 import java.util.Comparator
 import java.util.UUID
-import scala.util.control.NonFatal
 
 object IOExtensions {
 
@@ -84,46 +83,39 @@ object IOExtensions {
     * dictionary exactly as it was rather than with nothing at all.
     */
   private def install(staging: Path, destination: Path): Task[Unit] =
-    ZIO.attemptBlocking {
-      val backup = destination.resolveSibling(s"${destination.getFileName}.${UUID.randomUUID()}.previous")
-      val hasPrevious = Files.exists(destination)
+    for {
+      backup      <- ZIO.succeed(destination.resolveSibling(s"${destination.getFileName}.${UUID.randomUUID()}.previous"))
+      hasPrevious <- ZIO.attemptBlocking(Files.exists(destination))
 
       // Moving the old copy aside rather than deleting it also sidesteps Files.move refusing to
       // replace a directory that has anything in it, as a Yomichan dictionary does.
-      if (hasPrevious) {
-        Files.move(destination, backup)
-      }
-
-      try {
-        Files.move(staging, destination)
-
-        if (hasPrevious) {
-          deleteRecursivelyBlocking(backup)
-        }
-      } catch {
-        case NonFatal(error) =>
-          if (hasPrevious) {
-            Files.move(backup, destination, StandardCopyOption.REPLACE_EXISTING)
-          }
-
-          throw error
-      }
-    }.unit
+      _ <- ZIO.attemptBlocking(Files.move(destination, backup)).when(hasPrevious)
+      _ <- ZIO
+             .attemptBlocking(Files.move(staging, destination))
+             .onError { _ =>
+               ZIO
+                 .attemptBlocking(Files.move(backup, destination, StandardCopyOption.REPLACE_EXISTING))
+                 .when(hasPrevious)
+                 .orDie
+             }
+      _ <- deleteRecursively(backup).when(hasPrevious)
+    } yield ()
 
   private def deleteRecursively(path: Path): Task[Unit] =
-    ZIO.attemptBlocking(deleteRecursivelyBlocking(path))
-
-  private def deleteRecursivelyBlocking(path: Path): Unit =
-    if (Files.exists(path)) {
-      val paths = Files.walk(path)
-
-      // Sorting materializes the walk, so nothing is deleted while the directory is still being
-      // traversed, and reverse order puts each directory after everything inside it.
-      try
-        paths.sorted(Comparator.reverseOrder[Path]()).forEach { path =>
-          Files.deleteIfExists(path)
-          ()
+    ZIO
+      .whenZIO(ZIO.attemptBlocking(Files.exists(path))) {
+        ZIO.scoped {
+          ZIO.fromAutoCloseable(ZIO.attemptBlocking(Files.walk(path))).flatMap { paths =>
+            // Sorting materializes the walk, so nothing is deleted while the directory is still being
+            // traversed, and reverse order puts each directory after everything inside it.
+            ZIO.attemptBlocking {
+              paths.sorted(Comparator.reverseOrder[Path]()).forEach { path =>
+                Files.deleteIfExists(path)
+                ()
+              }
+            }
+          }
         }
-      finally paths.close()
-    }
+      }
+      .unit
 }

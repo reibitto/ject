@@ -180,11 +180,10 @@ object IOExtensionsSpec extends ZIOSpecDefault {
                           write(destination, "truncated") *> ZIO.fail(new Exception("503"))
                         }
                         .either
-            leftovers <- ZIO.attemptBlocking {
-                           val stream = Files.list(directory)
-
-                           try stream.toArray.map(_.toString).toList
-                           finally stream.close()
+            leftovers <- ZIO.scoped {
+                           ZIO
+                             .fromAutoCloseable(ZIO.attemptBlocking(Files.list(directory)))
+                             .flatMap(stream => ZIO.attemptBlocking(stream.toArray.map(_.toString).toList))
                          }
           } yield assertTrue(result.isLeft, leftovers.isEmpty)
         }

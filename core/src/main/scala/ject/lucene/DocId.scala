@@ -10,13 +10,13 @@ package ject.lucene
   */
 object DocId {
 
-  val Separator: Char = '/'
+  val separator: Char = '/'
 
-  def apply(source: String, id: String): String = s"$source$Separator$id"
+  def apply(source: String, id: String): String = s"$source$separator$id"
 
   /** The dictionary an id belongs to. */
-  def sourceOf(docId: String): String = docId.takeWhile(_ != Separator)
+  def sourceOf(docId: String): String = docId.takeWhile(_ != separator)
 
   /** Matches every id belonging to `source`. */
-  def prefixOf(source: String): String = s"$source$Separator"
+  def prefixOf(source: String): String = s"$source$separator"
 }

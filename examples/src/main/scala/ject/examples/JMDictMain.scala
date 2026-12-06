@@ -52,7 +52,7 @@ object JMDictMain extends ZIOAppDefault {
                                                  luceneDirectory,
                                                  WordDoc.docEncoder(wordSearchStrategy)
                                                )
-                                    _     <- index.deleteSource(WordField.Id, JMDictIO.Source)
+                                    _     <- index.deleteSource(WordField.Id, JMDictIO.source)
                                     count <- JMDictIO
                                                .load(targetPath, frequencies)
                                                .grouped(100)

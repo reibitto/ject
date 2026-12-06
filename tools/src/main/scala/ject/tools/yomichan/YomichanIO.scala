@@ -8,7 +8,7 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, Path}
+import java.nio.file.{Files, Path, StandardCopyOption}
 import java.util.zip.ZipFile
 
 /** Downloads Yomitan/Yomichan dictionaries that are published as GitHub release
@@ -22,7 +22,7 @@ object YomichanIO {
   /** Identifies the client to GitHub, which rejects API requests that don't
     * send a User-Agent.
     */
-  private val UserAgent: String = "ject"
+  private val userAgent: String = "ject"
 
   /** Downloads the newest release asset of `repository` ("owner/name") whose
     * file name starts with `assetPrefix` and ends in ".zip", and extracts it
@@ -90,7 +90,7 @@ object YomichanIO {
 
         // Release assets are served via a redirect to a separate download host.
         connection.setInstanceFollowRedirects(true)
-        connection.setRequestProperty("User-Agent", UserAgent)
+        connection.setRequestProperty("User-Agent", userAgent)
         connection.setRequestProperty("Accept", "application/vnd.github+json, application/octet-stream, */*")
         connection.getInputStream
       }
@@ -102,26 +102,36 @@ object YomichanIO {
   private def extract(archive: Path, destination: Path): Task[Unit] =
     ZIO.scoped {
       for {
-        zip <- ZIO.fromAutoCloseable(ZIO.attemptBlocking(new ZipFile(archive.toFile)))
-        _   <- ZIO.attemptBlocking(Files.createDirectories(destination))
-        _   <- ZIO.attemptBlocking {
-               import scala.jdk.CollectionConverters.*
+        zip     <- ZIO.fromAutoCloseable(ZIO.attemptBlocking(new ZipFile(archive.toFile)))
+        _       <- ZIO.attemptBlocking(Files.createDirectories(destination))
+        root    <- ZIO.succeed(destination.normalize())
+        entries <- ZIO.attemptBlocking {
+                     import scala.jdk.CollectionConverters.*
 
-               zip.entries().asScala.filterNot(_.isDirectory).foreach { entry =>
-                 val target = destination.resolve(entry.getName).normalize()
+                     zip.entries().asScala.filterNot(_.isDirectory).toList
+                   }
+        _ <- ZIO.foreachDiscard(entries) { entry =>
+               val target = destination.resolve(entry.getName).normalize()
 
-                 // The archive is downloaded from the internet, so don't trust its entry names: an entry
-                 // like "../../etc/passwd" would otherwise be written outside the destination directory.
-                 if (!target.startsWith(destination.normalize()))
-                   throw new Exception(s"Zip entry ${entry.getName} would be extracted outside $destination")
-
-                 Option(target.getParent).foreach(Files.createDirectories(_))
-
-                 val input = zip.getInputStream(entry)
-
-                 try Files.copy(input, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-                 finally input.close()
-               }
+               for {
+                 // The archive is downloaded from the internet, so don't trust its entry names: an
+                 // entry like "../../etc/passwd" would otherwise be written outside the destination.
+                 _ <- ZIO
+                        .fail(
+                          new Exception(s"Zip entry ${entry.getName} would be extracted outside $destination")
+                        )
+                        .unless(target.startsWith(root))
+                 _ <- ZIO.attemptBlocking(Option(target.getParent).foreach(Files.createDirectories(_)))
+                 _ <- ZIO.scoped {
+                        ZIO
+                          .fromAutoCloseable(ZIO.attemptBlocking(zip.getInputStream(entry)))
+                          .flatMap { input =>
+                            ZIO.attemptBlocking(
+                              Files.copy(input, target, StandardCopyOption.REPLACE_EXISTING)
+                            )
+                          }
+                      }
+               } yield ()
              }
       } yield ()
     }
