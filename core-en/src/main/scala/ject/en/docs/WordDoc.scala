@@ -30,7 +30,7 @@ final case class WordDoc(
     priority: Double
 ) {
 
-  /** The dictionary this entry was imported from, carried in its [[DocId]]. */
+  /** The dictionary this entry was imported from, carried in its `DocId`. */
   def source: String = DocId.sourceOf(id)
 
   def terms: Seq[String] = term +: alternateForms

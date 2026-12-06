@@ -22,7 +22,7 @@ import java.nio.file.Path
 object PitchAccentIO {
 
   /** A pitch accent dictionary and how much its ordering counts when the
-    * sources disagree. See [[PitchAccents.from]].
+    * sources disagree. See `PitchAccents.from`.
     */
   final case class Source(name: String, weight: Double)
 

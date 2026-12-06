@@ -21,7 +21,7 @@ final case class WordDoc(
     pitchAccents: Seq[PitchAccent] = Seq.empty
 ) {
 
-  /** The dictionary this entry was imported from, carried in its [[DocId]]. */
+  /** The dictionary this entry was imported from, carried in its `DocId`. */
   def source: String = DocId.sourceOf(id)
 
   def terms: Seq[String] = kanjiTerms ++ readingTerms
