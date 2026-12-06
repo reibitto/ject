@@ -1,5 +1,6 @@
 package ject.ja.docs
 
+import ject.ja.entity.PitchAccent
 import ject.ja.lucene.field.WordField
 import ject.ja.text.{Inflection, WordSearchStrategy, WordType}
 import ject.lucene.{DocDecoder, DocEncoder, DocId}
@@ -16,10 +17,11 @@ final case class WordDoc(
     tags: Seq[String],
     partsOfSpeech: Seq[String],
     priority: Double,
-    frequency: Int
+    frequency: Int,
+    pitchAccents: Seq[PitchAccent] = Seq.empty
 ) {
 
-  /** The dictionary this entry was imported from, carried in its [[DocId]]. */
+  /** The dictionary this entry was imported from, carried in its `DocId`. */
   def source: String = DocId.sourceOf(id)
 
   def terms: Seq[String] = kanjiTerms ++ readingTerms
@@ -44,7 +46,8 @@ object WordDoc {
         tags = document.getValues(WordField.Tags.entryName).toIndexedSeq,
         partsOfSpeech = document.getValues(WordField.PartOfSpeech.entryName).toIndexedSeq,
         priority = document.get(WordField.Priority.entryName).toDouble,
-        frequency = document.get(WordField.Frequency.entryName).toInt
+        frequency = document.get(WordField.Frequency.entryName).toInt,
+        pitchAccents = document.getValues(WordField.PitchAccent.entryName).toIndexedSeq.flatMap(PitchAccent.parse)
       )
   }
 
@@ -102,6 +105,11 @@ object WordDoc {
 
                doc.add(new StoredField(WordField.Frequency.entryName, a.frequency))
                doc.add(new NumericDocValuesField(WordField.Frequency.entryName, a.frequency))
+
+               // Stored only: pitch accents are shown alongside a result, never searched on.
+               a.pitchAccents.foreach { value =>
+                 doc.add(new StoredField(WordField.PitchAccent.entryName, value.render))
+               }
 
                doc
              }

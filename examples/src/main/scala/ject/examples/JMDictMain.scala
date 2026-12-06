@@ -6,6 +6,7 @@ import ject.ja.lucene.field.WordField
 import ject.ja.lucene.WordWriter
 import ject.ja.text.WordSearchStrategy
 import ject.tools.jmdict.JMDictIO
+import ject.tools.yomichan.PitchAccentIO
 import ject.tools.yomichan.TermMetaBankIO
 import ject.utils.IOExtensions.*
 import ject.utils.NumericExtensions.*
@@ -33,7 +34,8 @@ object JMDictMain extends ZIOAppDefault {
       frequencies = Frequencies(entries.groupBy(_.term).map { case (k, v) =>
                       k -> v.map(_.toFrequencyEntry)
                     })
-      _ <- printLine(s"Starting to index dictionary: JMDict")
+      pitchAccents <- PitchAccentIO.loadAll(Paths.get("data/dictionary"))
+      _            <- printLine(s"Starting to index dictionary: JMDict")
       targetPath = Paths.get("data/dictionary/JMDict_e.xml")
       _ <- targetPath.downloadIfStale(maxAge) { destination =>
              ZIO.acquireReleaseWith(ZIO.attempt(File.createTempFile("JMDict", "")))(tempFile =>
@@ -54,7 +56,7 @@ object JMDictMain extends ZIOAppDefault {
                                                )
                                     _     <- index.deleteSource(WordField.Id, JMDictIO.source)
                                     count <- JMDictIO
-                                               .load(targetPath, frequencies)
+                                               .load(targetPath, frequencies, pitchAccents)
                                                .grouped(100)
                                                .mapZIO { entries =>
                                                  index.addBulk(entries*).unless(dryRun).as(entries)

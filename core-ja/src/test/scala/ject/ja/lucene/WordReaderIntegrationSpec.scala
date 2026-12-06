@@ -1,6 +1,7 @@
 package ject.ja.lucene
 
 import ject.ja.docs.WordDoc
+import ject.ja.entity.PitchAccent
 import ject.ja.text.WordSearchStrategy
 import ject.lucene.LuceneDirectory
 import ject.SearchPattern
@@ -23,7 +24,8 @@ object WordReaderIntegrationSpec extends ZIOSpecDefault {
       tags = Seq.empty,
       partsOfSpeech = Seq("v1"),
       priority = 1.0,
-      frequency = 100
+      frequency = 100,
+      pitchAccents = Seq(PitchAccent("たべる", Chunk(2, 3)))
     ),
     WordDoc(
       id = "jmdict/2",
@@ -103,10 +105,20 @@ object WordReaderIntegrationSpec extends ZIOSpecDefault {
   private def idsFound(reader: WordReader, query: String): Task[List[String]] =
     reader.search(SearchPattern(query)).runCollect.map(_.toList.map(_.doc.id))
 
+  private def docsFound(reader: WordReader, query: String): Task[List[WordDoc]] =
+    reader.search(SearchPattern(query)).runCollect.map(_.toList.map(_.doc))
+
   def spec: Spec[TestEnvironment & Scope, Any] =
     suite("WordReader integration")(
       test("finds an entry by exact kanji") {
         withSampleIndex()(idsFound(_, "食べる")).map(ids => assertTrue(ids.contains("jmdict/1")))
+      },
+      test("keeps an entry's pitch accents, in order, through a write/read round trip") {
+        withSampleIndex()(docsFound(_, "食べる")).map { docs =>
+          assertTrue(
+            docs.find(_.id == "jmdict/1").map(_.pitchAccents).contains(Seq(PitchAccent("たべる", Chunk(2, 3))))
+          )
+        }
       },
       test("finds an entry by exact reading, written in hiragana") {
         withSampleIndex()(idsFound(_, "たべる")).map(ids => assertTrue(ids.contains("jmdict/1")))

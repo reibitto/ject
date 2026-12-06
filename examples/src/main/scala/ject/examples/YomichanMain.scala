@@ -6,7 +6,7 @@ import ject.ja.lucene.field.WordField
 import ject.ja.lucene.WordWriter
 import ject.ja.JapaneseText
 import ject.lucene.DocId
-import ject.tools.yomichan.{Sanitizer, TermBankIO, TermMetaBankIO, YomichanIO}
+import ject.tools.yomichan.{PitchAccentIO, Sanitizer, TermBankIO, TermMetaBankIO, YomichanIO}
 import ject.utils.IOExtensions.*
 import ject.utils.NumericExtensions.LongExtension
 import zio.*
@@ -52,7 +52,8 @@ object YomichanMain extends ZIOAppDefault {
       frequencies = Frequencies(entries.groupBy(_.term).map { case (k, v) =>
                       k -> v.map(_.toFrequencyEntry)
                     })
-      _ <- ZIO.foreachDiscard(dictionaries) { dictionary =>
+      pitchAccents <- PitchAccentIO.loadAll(Paths.get("data/dictionary"))
+      _            <- ZIO.foreachDiscard(dictionaries) { dictionary =>
              val targetPath = Paths.get(s"data/dictionary/${dictionary.name}")
 
              val importDictionary = for {
@@ -105,7 +106,8 @@ object YomichanMain extends ZIOAppDefault {
                                     tags = e.termTags ++ e.definitionTags,
                                     partsOfSpeech = e.inflection,
                                     priority = dictionary.priority,
-                                    frequency = frequencyEntry.frequency
+                                    frequency = frequencyEntry.frequency,
+                                    pitchAccents = pitchAccents.find(kanjiTerms, readingTerms)
                                   )
                                 }
                                 // TODO: Add support for 子 links
