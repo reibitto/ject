@@ -26,6 +26,8 @@ object WordField extends Enum[WordField] {
 
   case object PartOfSpeech extends WordField(Analyzers.standard)
 
+  case object PitchAccent extends WordField(Analyzers.standard)
+
   case object Priority extends WordField(Analyzers.standard)
   case object Frequency extends WordField(Analyzers.standard)
 

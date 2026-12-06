@@ -2,6 +2,7 @@ package ject.tools.jmdict
 
 import ject.ja.docs.WordDoc
 import ject.ja.entity.Frequencies
+import ject.ja.entity.PitchAccents
 import ject.lucene.DocId
 import zio.*
 import zio.stream.{ZPipeline, ZSink, ZStream}
@@ -70,7 +71,11 @@ object JMDictIO {
         .run(ZSink.fromPath(output))
   }
 
-  def load(file: Path, frequencies: Frequencies = Frequencies.empty): ZStream[Any, Throwable, WordDoc] =
+  def load(
+      file: Path,
+      frequencies: Frequencies = Frequencies.empty,
+      pitchAccents: PitchAccents = PitchAccents.empty
+  ): ZStream[Any, Throwable, WordDoc] =
     ZStream.fromIteratorZIO {
       java.lang.System.setProperty("jdk.xml.entityExpansionLimit", "0")
       java.lang.System.setProperty("jdk.xml.totalEntitySizeLimit", "0")
@@ -92,7 +97,8 @@ object JMDictIO {
           tags = (n \ "sense" \ "dial").map(_.text).distinct,
           partsOfSpeech = (n \ "sense" \ "pos").map(_.text).distinct,
           priority = 1.0,
-          frequency = frequencyEntry.frequency
+          frequency = frequencyEntry.frequency,
+          pitchAccents = pitchAccents.find(kanjiTerms, readingTerms)
         )
       }
     }
