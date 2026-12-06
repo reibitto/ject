@@ -24,7 +24,10 @@ final case class WordReader(directory: Directory, reader: DirectoryReader, searc
     extends LuceneReader[WordDoc] {
   private val builder = new QueryBuilder(WordDoc.docDecoder.analyzer)
 
-  private val queryParser: QueryParser = new QueryParser(LuceneField.none.entryName, WordDoc.docDecoder.analyzer) {
+  /** QueryParser holds mutable state across a parse and isn't safe to share, so
+    * each raw query gets its own rather than one per reader.
+    */
+  private def queryParser: QueryParser = new QueryParser(LuceneField.none.entryName, WordDoc.docDecoder.analyzer) {
     setAllowLeadingWildcard(true)
   }
 

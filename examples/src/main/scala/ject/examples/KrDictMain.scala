@@ -1,5 +1,6 @@
 package ject.examples
 
+import ject.ko.lucene.field.WordField
 import ject.ko.lucene.WordWriter
 import ject.tools.krdict.KrDictIO
 import ject.utils.NumericExtensions.LongExtension
@@ -22,6 +23,7 @@ object KrDictMain extends ZIOAppDefault {
       (timeTaken, totalDocs) <- ZIO.scoped {
                                   for {
                                     index <- WordWriter.make(luceneDirectory)
+                                    _     <- index.deleteSource(WordField.Id, targetPath.getFileName.toString)
                                     count <- KrDictIO
                                                .load(targetPath, definitionLanguage)
                                                .grouped(100)

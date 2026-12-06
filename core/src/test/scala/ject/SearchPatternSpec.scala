@@ -42,6 +42,20 @@ object SearchPatternSpec extends ZIOSpecDefault {
           SearchPattern("｀４日｀") == SearchPattern.Raw("4日")
         )
       },
+      test("keeps punctuation in the pattern text, which is matched against indexed terms literally") {
+        assertTrue(
+          SearchPattern(".22-caliber") == SearchPattern.Default(".22-caliber"),
+          SearchPattern("\".22-caliber\"") == SearchPattern.Exact(".22-caliber"),
+          SearchPattern("self-aware*") == SearchPattern.Prefix("self-aware")
+        )
+      },
+      test("escapes punctuation in patternText, which is query parser syntax rather than a term") {
+        assertTrue(
+          SearchPattern(".22-caliber").patternText == ".22\\-caliber",
+          SearchPattern("\".22-caliber\"").patternText == "\".22\\-caliber\"",
+          SearchPattern("self-aware*").patternText == "self\\-aware*"
+        )
+      },
       test("mixed-script slang words are preserved, not treated as non-Japanese noise") {
         assertTrue(SearchPattern("うpする") == SearchPattern.Default("うpする"))
       }

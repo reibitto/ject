@@ -1,7 +1,7 @@
 package ject.ko.docs
 
 import ject.ko.lucene.field.WordField
-import ject.lucene.{DocDecoder, DocEncoder}
+import ject.lucene.{DocDecoder, DocEncoder, DocId}
 import ject.lucene.field.LuceneField
 import org.apache.lucene.analysis.Analyzer
 import org.apache.lucene.document.{Document, Field, StringField, TextField}
@@ -18,6 +18,9 @@ final case class WordDoc(
     tags: Seq[String],
     partsOfSpeech: Seq[String]
 ) {
+
+  /** The dictionary this entry was imported from, carried in its [[DocId]]. */
+  def source: String = DocId.sourceOf(id)
 
   def terms: Seq[String] = hangulTerms ++ hanjaTerms
 

@@ -52,22 +52,29 @@ object KanjiReaderIntegrationSpec extends ZIOSpecDefault {
   // ties with it on score and stroke count. Extracted from kanjidic by KanjiFrequencyMain, since kanjidic
   // itself lives under the gitignored data/dictionary and is too big to commit.
   private def loadFrequenciesAndGrades(resource: String): Task[Map[String, (Option[Int], Option[Int])]] =
-    ZIO.attempt {
-      val stream = Option(getClass.getResourceAsStream(resource))
-        .getOrElse(throw new Exception(s"Missing test resource '$resource'. Regenerate it with KanjiFrequencyMain."))
-
-      val source = Source.fromInputStream(stream, "UTF-8")
-
-      try
-        source
-          .getLines()
-          .filter(_.trim.nonEmpty)
-          .map { line =>
-            val tokens = line.split("\t", -1)
-            tokens(0) -> (tokens(1).toIntOption, tokens(2).toIntOption)
-          }
-          .toMap
-      finally source.close()
+    ZIO.scoped {
+      for {
+        stream <- ZIO.fromAutoCloseable(
+                    ZIO.attempt(
+                      Option(getClass.getResourceAsStream(resource)).getOrElse(
+                        throw new Exception(
+                          s"Missing test resource '$resource'. Regenerate it with KanjiFrequencyMain."
+                        )
+                      )
+                    )
+                  )
+        source <- ZIO.fromAutoCloseable(ZIO.attempt(Source.fromInputStream(stream, "UTF-8")))
+        result <- ZIO.attempt {
+                    source
+                      .getLines()
+                      .filter(_.trim.nonEmpty)
+                      .map { line =>
+                        val tokens = line.split("\t", -1)
+                        tokens(0) -> (tokens(1).toIntOption, tokens(2).toIntOption)
+                      }
+                      .toMap
+                  }
+      } yield result
     }
 
   private def kanjiDoc(
