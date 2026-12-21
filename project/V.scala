@@ -3,7 +3,7 @@ object V {
 
   val enumeratum = "1.9.9"
 
-  val lucene = "10.6.0"
+  val lucene = "10.6.1"
 
   val pprint = "0.9.6"
 
