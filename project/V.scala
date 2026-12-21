@@ -13,7 +13,7 @@ object V {
 
   val sttp = "3.11.0"
 
-  val zio = "2.1.27"
+  val zio = "2.1.28"
 
   val zioProcess = "0.8.2"
 }
