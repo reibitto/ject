@@ -81,6 +81,18 @@ object WordReaderIntegrationSpec extends ZIOSpecDefault {
       partsOfSpeech = Seq.empty,
       priority = 0.6,
       frequency = 100
+    ),
+    // Mirrors the real JMDict entry for ふたつ, whose kanji forms include a full-width digit followed by kana
+    // with no kanji character at all.
+    WordDoc(
+      id = "jmdict/7",
+      kanjiTerms = Seq("二つ", "２つ"),
+      readingTerms = Seq("ふたつ"),
+      definitions = Seq("two"),
+      tags = Seq.empty,
+      partsOfSpeech = Seq.empty,
+      priority = 1.0,
+      frequency = 100
     )
   )
 
@@ -131,6 +143,12 @@ object WordReaderIntegrationSpec extends ZIOSpecDefault {
       },
       test("finds the same entry via the original half-width-digit spelling") {
         withSampleIndex()(idsFound(_, "4日")).map(ids => assertTrue(ids.contains("jmdict/2")))
+      },
+      test("finds a digit+kana kanji form (no kanji character) via a half-width-digit query") {
+        withSampleIndex()(idsFound(_, "2つ")).map(ids => assertTrue(ids.contains("jmdict/7")))
+      },
+      test("finds a digit+kana kanji form via a full-width-digit query") {
+        withSampleIndex()(idsFound(_, "２つ")).map(ids => assertTrue(ids.contains("jmdict/7")))
       },
       test("finds a hiragana reading via a katakana query with long vowel marks") {
         // The entry spells the vowel out ("ぴいちくぱあちく") rather than using a long vowel mark, but someone

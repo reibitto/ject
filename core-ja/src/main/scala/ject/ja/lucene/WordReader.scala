@@ -44,6 +44,9 @@ final case class WordReader(
     val searchType =
       if (pattern.text.exists(JapaneseText.isKanji))
         SearchType.Kanji
+      else if (pattern.text.exists(JapaneseText.isKana) && pattern.text.exists(c => c.isLetterOrDigit && !JapaneseText.isKana(c)))
+        // Kana mixed with digits/Latin (e.g. "2つ", "うpする") only ever appears as a JMDict kanji form, never a reading.
+        SearchType.Kanji
       else if (pattern.text.exists(JapaneseText.isKana))
         SearchType.Reading
       else
